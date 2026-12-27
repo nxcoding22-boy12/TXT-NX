@@ -27,9 +27,7 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    text = (
-        "👋 Welcome to our VIP Bot! Neeche diye gaye menu se option select karein:"
-    )
+    text = "👋 Welcome to our VIP Bot! Neeche diye gaye menu se option select karein:"
     await update.message.reply_text(text, reply_markup=main_menu_keyboard())
 
 
@@ -45,8 +43,14 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "📸 Payment ke baad yahan payment ka CLEAR screenshot bhejein "
             "(Sirf image allowed hai, transaction ID / UTR clear dikhna chahiye)."
         )
-        with open(QR_IMAGE_PATH, "rb") as qr:
-            await query.message.reply_photo(photo=qr, caption=caption)
+        if os.path.exists(QR_IMAGE_PATH):
+            with open(QR_IMAGE_PATH, "rb") as qr:
+                await query.message.reply_photo(photo=qr, caption=caption)
+        else:
+            await query.message.reply_text(
+                f"⚠️ QR image (`{QR_IMAGE_PATH}`) nahi mili.\n\n{caption}",
+                parse_mode="Markdown",
+            )
 
     elif query.data == "my_status":
         status = USER_STATUS.get(user.id, "none")
@@ -66,6 +70,10 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         action, target_id_str = query.data.split(":", 1)
         target_id = int(target_id_str)
 
+        if USER_STATUS.get(target_id) == "approved" and action == "approve":
+            await query.edit_message_reply_markup(reply_markup=None)
+            return
+
         if action == "approve":
             USER_STATUS[target_id] = "approved"
             await context.bot.send_message(
@@ -73,7 +81,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text=f"🎉 Aapka payment approve ho gaya!\nYeh raha aapka VIP link:\n{VIP_INVITE_LINK}",
             )
             await query.edit_message_caption(
-                caption=(query.message.caption or "") + f"\n\n✅ Approved by {user.id}"
+                caption=(query.message.caption or "") + f"\n\n✅ Approved by {user.id}",
+                reply_markup=None,
             )
         else:
             USER_STATUS[target_id] = "rejected"
@@ -82,7 +91,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text="❌ Payment reject ho gaya. Kripya clear UTR/Transaction ID ke saath dobara screenshot bhejein.",
             )
             await query.edit_message_caption(
-                caption=(query.message.caption or "") + f"\n\n🚫 Rejected by {user.id}"
+                caption=(query.message.caption or "") + f"\n\n🚫 Rejected by {user.id}",
+                reply_markup=None,
             )
 
 
